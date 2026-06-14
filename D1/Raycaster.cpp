@@ -57,8 +57,8 @@ FRaycasterResult DDA(const int X, ERayCastLayer TargetLayer, const WorldManager*
 	// 여기서 한 술 더 떠서 |rayDir|을 1로 게산해 버리는데 DDA알고리즘에서
 	// 길이가 중요한게 아니라 비율이 중요한거라 둘다 길이로 나눠버린다고 한다.
 	// 0으로 나눌 수는 없으니까 큰 값을 넣어서 사실상 0으로 만든다.
-	double DeltaDistX = (RayDirX == 0) ? 1e30 : std::abs(1 / RayDirX);
-	double DeltaDistY = (RayDirY == 0) ? 1e30 : std::abs(1 / RayDirY);
+	double DeltaDistX = (RayDirX < 1e-9) ? 1e30 : std::abs(1 / RayDirX);
+	double DeltaDistY = (RayDirY < 1e-9) ? 1e30 : std::abs(1 / RayDirY);
 
 	//DDA는 반복할 때마다 맵을 정확히 한칸씩 이동하는데 (대각선 안됨)
 	//한칸 넘었을 떄 X에 닿았는지 Y에 닿았는지 둘 중 하나만 먼저 발생
