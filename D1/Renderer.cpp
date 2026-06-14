@@ -1004,7 +1004,7 @@ void Renderer::DrawMiniMap(const WorldManager* World)
 		for (int j = 0; j < World->mapHeight; j++)
 		{
 			wchar_t SpriteChar = L' ';
-			if (MiniMap[i][j] == true)
+			if (MiniMap[j][j] == true)
 				SpriteChar = L'█';
 
 			if (i == 0 || j == 0)
