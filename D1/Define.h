@@ -100,3 +100,9 @@ enum class Env
 	EIXT = 2,
 	PLAYER = 9,
 };
+
+enum class EObjectType
+{
+	None,
+	Key,
+};

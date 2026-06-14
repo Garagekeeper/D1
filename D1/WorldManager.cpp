@@ -337,14 +337,14 @@ void WorldManager::EnemiesUpdate(WorldManager* World)
 	// 죽은 Enemy WolrdManger에서 일괄 삭제
 	// Ondead에서는 죽었다고 표시만
 	// 여기서 순회해서 표시된 아이들을 지움
-	for (int i = 0; i < EnemyVec.size(); i++)
+	for (int i = EnemyVec.size()-1; i >= 0; i--)
 	{
 		// 죽은 상태이면
 		if (EnemyVec[i]->GetState() == ECreatureState::Dead)
 		{
 			// 격자 정보에서 지우기
 			FPos CurrPos = EnemyVec[i]->GetTransform()->GetPos();
-			std::list<Creature*> CurrList = CreatureMap[static_cast<int>(CurrPos.Y)][static_cast<int>(CurrPos.X)];
+			std::list<Creature*>& CurrList = CreatureMap[static_cast<int>(CurrPos.Y)][static_cast<int>(CurrPos.X)];
 			auto itr = std::find(CurrList.begin(), CurrList.end(), EnemyVec[i]);
 			if (itr != CurrList.end())
 			{
@@ -609,7 +609,7 @@ bool WorldManager::CanGo(FPos NextPos)
 	int X = static_cast<int>(NextPos.X);
 	int Y = static_cast<int>(NextPos.Y);
 
-	if (X < 0 || X > mapHeight) return false;
+	if (X < 0 || X > mapWidth) return false;
 	if (Y < 0 || Y > mapHeight) return false;
 	if (WorldMap[Y][X] == static_cast<int>(Env::WALL)) return false;
 
