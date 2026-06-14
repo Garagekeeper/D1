@@ -53,7 +53,9 @@ public:
 	inline bool					GetIsExitComplete() { return IsExitComplete; }
 	inline void					SetIsExitComplete(bool InValue) { IsExitComplete = InValue; }
 	inline void					SetGameState(EGameState InValue) { GameState = InValue; }
-	inline std::set<int>*		GetClearRecord() { &ClearRecordVec; }
+	inline std::vector<std::pair<int, std::string>>*		GetClearRecord() { &ClearRecordVec; }
+	inline void					SetPlayerName(const std::string& Name) { PlayerName = Name; }
+	inline std::string			GetPlayerName() const { return PlayerName; }
 
 };
 
