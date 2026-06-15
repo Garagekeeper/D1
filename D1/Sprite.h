@@ -1,7 +1,9 @@
 #pragma once
 #include <vector>
 #include <string>
+#include "Define.h"
 
+// 스프라이트 Data를 담은 구조체
 struct FSprite
 {
 public:
@@ -10,7 +12,7 @@ public:
 	double									VMove = 0.0;
 	int										Width = 0;
 	int										Height = 0;
-	int										BaseAttribute;
+	int										BaseAttribute = SCREEN_TEXT_COLOR_WHITE;
 
 	std::vector<std::vector<std::wstring>>	SpriteTexture;
 

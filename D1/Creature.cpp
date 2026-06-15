@@ -6,11 +6,6 @@ Creature::~Creature()
 }
 
 
-int Creature::GetHp()
-{
-	return Stat.Hp;
-}
-
 int Creature::GetAttackDamage()
 {
 	return Stat.AttackDamage;

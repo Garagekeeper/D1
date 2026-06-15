@@ -6,6 +6,7 @@
 
 using namespace std;
 
+// 스크린 버퍼들을 관리하는 함수
 class Screen
 {
 public : 
@@ -49,6 +50,7 @@ public:
 	/// <param name="str">출력할 스트링</param>
 	/// <param name="position">출력할 좌표</param>
 	void PrintString(const wstring& str, const int x, const int y, const int Attributes = SCREEN_TEXT_COLOR_WHITE);
+
 	/// <summary>
 	/// CHAR_INFO 버퍼에 문자를 출력하는 함수
 	/// 스크린버퍼에 바로 뿌리는 것이 아님.
@@ -58,7 +60,25 @@ public:
 	/// <param name="Y">출력할 Y 위치</param>
 	/// <param name="Attributes">해당 문자의 어트리뷰트 (컬러) 7 = WHITE</param>
 	void PrintChar(const wchar_t ch, const int X, const int Y, const int Attributes = SCREEN_TEXT_COLOR_WHITE);
+
+	/// <summary>
+	/// 지정한 위치에서 주어진 길이만큼 문자를 가로로 출력.
+	/// </summary>
+	/// <param name="ch">출력할 wchar_t 문자.</param>
+	/// <param name="x">출력을 시작할 수평 좌표(열).</param>
+	/// <param name="y">출력을 시작할 수직 좌표(행).</param>
+	/// <param name="length">출력할 문자 수(길이).</param>
+	/// <param name="Attributes">출력 속성(예: 콘솔 색상이나 속성 비트)을 나타내는 정수.</param>
 	void PrintHor(const wchar_t ch, const int x, const int y, const int length, const int Attributes);
+
+	/// <summary>
+	/// 지정한 위치에서 주어진 길이만큼 문자를 세로로 출력.
+	/// </summary>
+	/// <param name="ch">출력할 wchar_t 문자.</param>
+	/// <param name="x">출력을 시작할 수평 좌표(열).</param>
+	/// <param name="y">출력을 시작할 수직 좌표(행).</param>
+	/// <param name="length">출력할 문자 수(길이).</param>
+	/// <param name="Attributes">출력 속성(예: 콘솔 색상이나 속성 비트)을 나타내는 정수.</param>
 	void PrintVer(const wchar_t ch, const int x, const int y, const int length, const int Attributes);
 
 	/// <summary>

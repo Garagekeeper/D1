@@ -208,8 +208,7 @@ void FEnemy::UpdateState(WorldManager* World)
 
 		SpriteIndex = ECreatureSpriteIndex::Dead;
 
-		//TODO 하드코딩 고치기
-		if (AmountTime >= 0.5)
+		if (AmountTime >= DeathAnimDuration)
 		{
 			SetState(ECreatureState::Dead);
 		}
@@ -248,14 +247,12 @@ void FEnemy::UpdateState(WorldManager* World)
 			return;
 		}
 
-		// TODO 하드 코딩 고치기
-		if (AmountTime >= 1)
+		if (AmountTime >= MaxIdleTime)
 		{
 			// 패트롤 상태가 되면 패트롤 할 방향 정하기
 			if (GetRandRange() < EnemyPatrolPerCentage)
 			{
 
-				////TODO 고칠 수 있으면 고치기
 				int RandIndex = GetRandInt(static_cast<int>(EDir::EDirLen) - 1);
 				auto NextDirX = 0.0;
 				auto NextDirY = -1.0;
@@ -375,7 +372,7 @@ void FEnemy::GetDamage(int Amount, Creature* From)
 {
 	Creature::GetDamage(Amount, From);
 	if (Stat.Hp <= 0)
-		From->AddScore(Amount);
+		From->AddScore(RewardScore);
 }
 
 bool FEnemy::CheckPlayerInDetectRange(WorldManager* World)

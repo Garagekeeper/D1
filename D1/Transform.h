@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 
+// 객체의 트랜스포메이션 (이동, 회전)을 위한 구조체와 벡터를 모아놓은 헤더
+
 enum class EDir
 {
 	Up,
@@ -119,6 +121,22 @@ struct FTransform
 		Pos = _Pos;
 		DirVec = _DirVec;
 		PlaneSize = _PlaneSize;
+		Theta = 0.0;
+
+		// Right 벡터 
+		RightVec.DirX = -DirVec.DirY;
+		RightVec.DirY = DirVec.DirX;
+
+		// 카메라 벡터
+		CameraDirVec.DirX = RightVec.DirX * PlaneSize;
+		CameraDirVec.DirY = RightVec.DirY * PlaneSize;
+	}
+
+	FTransform(FPos _Pos)
+	{
+		Pos = _Pos;
+		DirVec = { 0,0 };
+		PlaneSize = 0.0;
 		Theta = 0.0;
 
 		// Right 벡터 

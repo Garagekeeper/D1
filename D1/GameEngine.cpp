@@ -4,7 +4,7 @@
 #include "GameEngine.h"
 
 
-// 싱글톤은 선언이 끝이 아니라 실제 선언까지 해줘야함\
+// 싱글톤은 선언이 끝이 아니라 실제 선언까지 해줘야함
 // 정확히 말하면 static 멤버는 선언과 생성이 다 되어야함
 GameEngine* GameEngine::Instance = nullptr;
 
@@ -51,9 +51,6 @@ void GameEngine::Init()
 
 	if(GScreen)
 		GScreen->Init();
-
-	std::string RecordDataString = ReadClearRecords();
-	ParseRecord(RecordDataString);
 }
 
 void GameEngine::GameRun()
@@ -64,13 +61,11 @@ void GameEngine::GameRun()
 
 	QueryPerformanceFrequency(&Frequency);
 	QueryPerformanceCounter(&PrevTime);
-	//TODO 조건을 정해서 while을 탈출할 수 있도록
 	while (!IsExit)
 	{
 		QueryPerformanceCounter(&CurrentTime);
-		//deltaTime = static_cast<double>(CurrentTime.QuadPart - PrevTime.QuadPart) / Frequency.QuadPart;
-		//TODO 반드시 완성전에 deltaTime을 원상복구 해놔
-		deltaTime = 0.001;
+		deltaTime = static_cast<double>(CurrentTime.QuadPart - PrevTime.QuadPart) / Frequency.QuadPart;
+		//deltaTime = 0.001;
 		PrevTime = CurrentTime;
 
 		SInputManager->ClearInput();
@@ -105,37 +100,6 @@ void GameEngine::LoopByState()
 	}
 }
 
-void GameEngine::ParseRecord(std::string DataString)
-{
-	if (DataString.empty())
-		return;
-
-	std::stringstream Ss(DataString);
-	std::string RowString;
-	while (Ss >> RowString)
-	{
-		std::string Buf;
-		std::vector<std::string> Info;
-		std::stringstream Ss2(RowString);
-		while (getline(Ss2, Buf, ','))
-		{
-			Info.push_back(Buf);
-		}
-		// 점수 이름순으로 넣기
-		ClearRecordVec.push_back(make_pair(stoi(Info[0]), Info[1]));
-	}
-
-	sort(ClearRecordVec.begin(), ClearRecordVec.end(),
-		[](std::pair<int, std::string> A, std::pair<int, std::string>B)
-		{
-			if (A.first == B.first)
-				return A.second < B.second;
-
-			return A.first > B.first;
-		});
-}
-
-// 이래 하는게 맞는지..?
 void GameEngine::ClearEngine()
 {
 	if (Instance != nullptr)
@@ -154,29 +118,3 @@ void GameEngine::StartEngine()
 	}
 }
 
-std::string GameEngine::ReadClearRecords()
-{
-	std::ifstream InputFile(ClearRecordsPath);
-	if (InputFile.is_open())
-	{
-		std::string FileTexts((std::istreambuf_iterator<char>(InputFile)),std::istreambuf_iterator<char>());
-
-		InputFile.close();
-		return FileTexts;
-	}
-
-	return std::string();
-}
-
-void GameEngine::WriteRecord(const int Score, const std::string Name)
-{
-	std::ofstream OutFile(ClearRecordsPath, std::ios::app);
-	if (OutFile.is_open())
-	{
-		OutFile << Score << "," << Name << '\n';
-	}
-	else
-	{
-		printf("파일 생성 실패");
-	}
-}

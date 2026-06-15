@@ -20,6 +20,7 @@ void Renderer::RenderGamePlay(const WorldManager* World)
 	RefreshScreen();
 	// INScene
 	Draw3DGrid(World);
+	DrawSprite(World);
 	DrawEnemy(World);
 	DrawPlayerHud(World);
 	//보기에 좀 이상함..
@@ -73,9 +74,6 @@ void Renderer::Draw2DGrid(const WorldManager* World)
 		GameEngine::GetInstance()->GetScreen()->PrintString(str, 0, i);
 	}
 }
-
-void Renderer::DrawCeiling(const WorldManager* World)
-{}
 
 void Renderer::DrawFloor(const WorldManager* World)
 {
@@ -192,7 +190,7 @@ void Renderer::DrawWall(const WorldManager* World)
 		{
 			if (GetSqrDist(World->GetPlayerPos(), DDARes.MapPos) < SightRange * SightRange)
 			{
-				MiniMap[static_cast<int>(DDARes.MapPos.X)][static_cast<int>(DDARes.MapPos.Y)] = true;
+				MiniMap[static_cast<int>(DDARes.MapPos.Y)][static_cast<int>(DDARes.MapPos.X)] = true;
 			}
 		}
 		double PerpWallDist = DDARes.PerpDist;
@@ -248,166 +246,177 @@ void Renderer::DrawSprite(const WorldManager* World)
 	//7: Draw the vertical stripe pixel by pixel, make sure there's an invisible color or all sprites would be rectangles
 	//*/
 
-	//// sortSprite Far to Close (가장 먼거부터 그려야, 가려질 수 있음, 앞에서부터 그리면 전부 다 나옴)
-	//// 벡터 거리 저장
-	//// 벡터 우선순위 초기화
-	//FTransform* PlayerTransform = Player->GetTransform();
-	//double PlayerDirX = PlayerTransform->GetDirVec().DirX;
-	//double PlayerDirY = PlayerTransform->GetDirVec().DirY;
+	// sortSprite Far to Close (가장 먼거부터 그려야, 자연스러움)
+	// 벡터 거리 저장
+	// 벡터 우선순위 초기화
+	FTransform* PlayerTransform = World->GetPlayer()->GetTransform();
+	Screen* GScreen = GameEngine::GetInstance()->GetScreen();
 
-	//double CameraDirX = PlayerTransform->GetCameraDirVec().DirX;
-	//double CameraDirY = PlayerTransform->GetCameraDirVec().DirY;
+	vector<PObject*> SpriteVec = World->GetSpriteObjectVec();
+	if (SpriteVec.size() == 0) return;
 
-	//float PlayerPosX = PlayerTransform->GetPos().X;
-	//float PlayerPosY = PlayerTransform->GetPos().Y;
+	double PlayerDirX = PlayerTransform->GetDirVec().DirX;
+	double PlayerDirY = PlayerTransform->GetDirVec().DirY;
 
-	//const int WIDTH = GScreen.HorSize;
-	//const int HEIGHT = GScreen.VerSize;
+	double CameraDirX = PlayerTransform->GetCameraDirVec().DirX;
+	double CameraDirY = PlayerTransform->GetCameraDirVec().DirY;
 
-	//for (int i = 0; i < NumOfSprite; i++)
-	//{
-	//	SpriteOrder[i] = i;
-	//	SpriteDistance[i] = ((PlayerPosX - Sprites[i].X) * (PlayerPosX - Sprites[i].X) + (PlayerPosY - Sprites[i].Y) * (PlayerPosY - Sprites[i].Y));
-	//}
+	float PlayerPosX = PlayerTransform->GetPos().X;
+	float PlayerPosY = PlayerTransform->GetPos().Y;
 
-	//SortSprite(&SpriteOrder, &SpriteDistance, NumOfSprite);
+	const int WIDTH = GScreen->SceneHorSize;
+	const int HEIGHT = GScreen->SceneVerSize;
 
-	//for (int i = 0; i < NumOfSprite; i++)
-	//{
-	//	auto* CurrentSprite = &Sprites[SpriteOrder[i]];
+	vector<int>		SpriteObjectOrder(SpriteVec.size());
+	vector<double>	SpriteObjectDistance(SpriteVec.size());
 
-	//	// 카메라에서 스프라이트 까지의 상대적인 위치
-	//	double SpriteX = CurrentSprite->X - PlayerPosX;
-	//	double SpriteY = CurrentSprite->Y - PlayerPosY;
+	for (int i = 0; i < SpriteVec.size(); i++)
+	{
+		SpriteObjectOrder[i] = i;
+		SpriteObjectDistance[i] = GetSqrDist(PlayerTransform->GetPos(), SpriteVec[i]->GetTransform()->GetPos());
+	}
 
-	//	// 카메라 행렬(카메라 좌표계)
-	//	// 카메라의 정면 (스크린 안쪽)은 플레이어의 방향벡터
-	//	// 카메라의 오른쪽 (스크린의 오른쪽)은 카메라 평면 벡터
-	//	// 카메라 좌표계 기준 정면으로 1 이동한건 월드 입장에서는 1 * 플레이어 방향벡터 만큼 이동한 것
-	//	// 카메라 좌표계 기준 우측으로 1 이동한건 월드 입장에서는 1 * 카메라 평면의 방향벡터 만큼 이동한 것
+	SortSprite(&SpriteObjectOrder, &SpriteObjectDistance, static_cast<int>(SpriteVec.size()));
 
-	//	// 카메라 기준으로 Cx, Cy 이동 했으면 최종 월드좌표 Wx,Wy 는 다음과 같다.
-	//	//[Wx]   [PlaneX  DirX]   [Cx]	Wx = PlaneX * Cx + DirX * Cy
-	//	//[  ] = [            ] x [  ]
-	//	//[Wy]   [PlaneY  DirY]   [Cy]	Wx = PlaneY * Cx + DirY * Cy
-	//	// 
-	//	// 여기서 Wx를 계산하는데, DirX * Cy는 왜 들어가는지 고민했는데, 이건 카메라 자체가 회전된 상태일 때 유효하다
-	//	// 카메라가 회전하지 않았다면 초기 방향에따라서 DirX혹은 DirY가 0이다. (방향 벡터가 (1,0) (-1,0) 이런식으로 나오니까)
-	//	// 그래서 (1,0)인 경우에 Wx = PlaneX * Cx + 0 * Cy가 되어서 Wx = PlaneX 가 된다. 하지만 방향 벡터가 회전했다면 
-	//	// 예를 들어 (1,1)이라고 하면 카메라 평면은 (1,-1)이된다. 여기서 카메라의 좌표가 (0,0) 에서 (1,1)이 되면
-	//	// 카메라 기준으로는 오른쪽으로 한칸 안쪽으로 한칸 이동한다. 이걸 월드 입장에서 보면 (1,-1) 방향으로 이동 후 (1,1) 방향으로 이동한게 된다.
-	//	// 맨 처음에는 PlaneX * Cx 만큼 이동하고 1,1 방향으로 이동할 때, DirX * Cy 만큼 이동한다
-	//	//          y  ▲
-	//	//             |  ↘(Plane 방향)    ↗ (Dir 방향) 
-	//	//	           |    ↘            ↗
-	//	//             |      ↘        ↗
-	//	//             |        ↘    ↗
-	//	//             |          ↘↗
-	//	//             -------------------▶ x
-	//	//  방금 말한 상황이 이 그림인데 Wx는 Plane의 x방향으로 Cx만큼 이동한 것 +  Dir의 x방향으로 Cy 이동한 것 
-	//	//  Wy는 Plane의 y방향으로 Cx만큼 이동, 으로 이동한 것 + dir의 y Cy만큼 이동방향으로 이동
-	//	//  상대위치에 카메라의 역행렬을 곱해서 카메라 좌표의 X,Y를 구할 수 있다.(Y는 깊이, 화면 안쪽으로 들어가는)
-	//	//transform sprite with the inverse camera matrix
-	//	// [ planeX   dirX ] -1                                       [ dirY      -dirX ]
-	//	// [               ]       =  1/(planeX*dirY-dirX*planeY) *   [                 ]
-	//	// [ planeY   dirY ]                                          [ -planeY  planeX ]
+	for (int i = 0; i < SpriteVec.size(); i++)
+	{
+		PObject* CurrentObject = SpriteVec[SpriteObjectOrder[i]];
+		FSprite* CurrentSprite = CurrentObject->GetSprite();
+		FTransform* CurrentTransform = CurrentObject->GetTransform();
 
-	//	double invDet = 1.0 / (CameraDirX * PlayerDirY - PlayerDirX * CameraDirY);
+		// 카메라에서 스프라이트 까지의 상대적인 위치
+		double SpriteX = CurrentTransform->Pos.X - PlayerPosX;
+		double SpriteY = CurrentTransform->Pos.Y - PlayerPosY;
 
-	//	// 카메라 중심에서 좌우로 얼마나 떨어져 있는가
-	//	double transformX = invDet * (PlayerDirY * SpriteX - PlayerDirX * SpriteY); // 화면의 좌우 (양수면 오른쪽)
-	//	// 카메라 중심에서 앞뒤로 얼마나 떨어져 있는가.
-	//	double transformY = invDet * (-CameraDirY * SpriteX + CameraDirX * SpriteY); // 화면 안쪽으로 얼마나 들어가 있는지
+		int SpriteIndex = 0;
 
-	//	// ?????
-	//	// 원근투영
-	//	// 어떤 물체가 왼쪽으로 2미터 떨어진 위치에 있다.
-	//	// 화면에 가까울때는 화면을 많이 돌려야하고, 크게 보인다.
-	//	// 화면에서 멀때는 화면의 중앙에 가까운곳에 작게 보인다.
-	//	// transformX / transformY 이게 화면에서 멀수록 가운데로오게 해준다.
-	//	// 이 값은 -1 < X < 1인데 화면에는 음수 좌표계가 없으니까 +1
-	//	// 0 < x < 2 범위의 X를 0~130까지의 정수로 변환
-	//	// 스프라이트가 찍힐 X 좌표
-	//	int SpriteScrrenX = int((GScreen.HorSize / 2) * (1 + transformX / transformY));
+		// 카메라 행렬(카메라 좌표계)
+		// 카메라의 정면 (스크린 안쪽)은 플레이어의 방향벡터
+		// 카메라의 오른쪽 (스크린의 오른쪽)은 카메라 평면 벡터
+		// 카메라 좌표계 기준 정면으로 1 이동한건 월드 입장에서는 1 * 플레이어 방향벡터 만큼 이동한 것
+		// 카메라 좌표계 기준 우측으로 1 이동한건 월드 입장에서는 1 * 카메라 평면의 방향벡터 만큼 이동한 것
 
-	//	//--------------------------
-	//	//Scailing					|
-	//	//--------------------------
-	//	// rkfh로 몇배 줄일건지
-	//	const float uDiv = 1 / (float)4;
-	//	// 세로로 몇배 줄일건지
-	//	const float vDiv = 1 / (float)2;
-	//	// 위로 몇칸 갈건지 
-	//	// 이 값들은 스프라이트마다 가지고 있으면 좋을 듯 함;
-	//	int vMoveScrren = int(-CurrentSprite->VMove / transformY);
+		// 카메라 기준으로 Cx, Cy 이동 했으면 최종 월드좌표 Wx,Wy 는 다음과 같다.
+		//[Wx]   [PlaneX  DirX]   [Cx]	Wx = PlaneX * Cx + DirX * Cy
+		//[  ] = [            ] x [  ]
+		//[Wy]   [PlaneY  DirY]   [Cy]	Wx = PlaneY * Cx + DirY * Cy
+		// 
+		// 여기서 Wx를 계산하는데, DirX * Cy는 왜 들어가는지 고민했는데, 이건 카메라 자체가 회전된 상태일 때 유효하다
+		// 카메라가 회전하지 않았다면 초기 방향에따라서 DirX혹은 DirY가 0이다. (방향 벡터가 (1,0) (-1,0) 이런식으로 나오니까)
+		// 그래서 (1,0)인 경우에 Wx = PlaneX * Cx + 0 * Cy가 되어서 Wx = PlaneX 가 된다. 하지만 방향 벡터가 회전했다면 
+		// 예를 들어 (1,1)이라고 하면 카메라 평면은 (1,-1)이된다. 여기서 카메라의 좌표가 (0,0) 에서 (1,1)이 되면
+		// 카메라 기준으로는 오른쪽으로 한칸 안쪽으로 한칸 이동한다. 이걸 월드 입장에서 보면 (1,-1) 방향으로 이동 후 (1,1) 방향으로 이동한게 된다.
+		// 맨 처음에는 PlaneX * Cx 만큼 이동하고 1,1 방향으로 이동할 때, DirX * Cy 만큼 이동한다
+		//          y  ▲
+		//             |  ↘(Plane 방향)    ↗ (Dir 방향) 
+		//	           |    ↘            ↗
+		//             |      ↘        ↗
+		//             |        ↘    ↗
+		//             |          ↘↗
+		//             -------------------▶ x
+		//  방금 말한 상황이 이 그림인데 Wx는 Plane의 x방향으로 Cx만큼 이동한 것 +  Dir의 x방향으로 Cy 이동한 것 
+		//  Wy는 Plane의 y방향으로 Cx만큼 이동, 으로 이동한 것 + dir의 y Cy만큼 이동방향으로 이동
+		//  상대위치에 카메라의 역행렬을 곱해서 카메라 좌표의 X,Y를 구할 수 있다.(Y는 깊이, 화면 안쪽으로 들어가는)
+		//transform sprite with the inverse camera matrix
+		// [ planeX   dirX ] -1                                       [ dirY      -dirX ]
+		// [               ]       =  1/(planeX*dirY-dirX*planeY) *   [                 ]
+		// [ planeY   dirY ]                                          [ -planeY  planeX ]
 
+		double invDet = 1.0 / (CameraDirX * PlayerDirY - PlayerDirX * CameraDirY);
 
-	//	// 스프라이트의 높이
-	//	// 어안 렌즈 방지를 위해 실제 거리 말고 transformY 사용
-	//	// 스프라이트의 높이가 화면에 들어가 있을수록 작아짐( 플레이어로 부터 멀리 있을수록 작아짐)
-	//	int SpriteHeight = (int)(abs(int(GScreen.VerSize / transformY)) / vDiv);
-	//	//세로 비율 조정
+		// 카메라 중심에서 좌우로 얼마나 떨어져 있는가
+		double transformX = invDet * (PlayerDirY * SpriteX - PlayerDirX * SpriteY); // 화면의 좌우 (양수면 오른쪽)
+		// 카메라 중심에서 앞뒤로 얼마나 떨어져 있는가.
+		double transformY = invDet * (-CameraDirY * SpriteX + CameraDirX * SpriteY); // 화면 안쪽으로 얼마나 들어가 있는지
 
-	//	int DrawStartY = -SpriteHeight / 2 + GScreen.VerSize / 2 + vMoveScrren;
-	//	if (DrawStartY < 0) DrawStartY = 0;
-	//	int DrawEndY = SpriteHeight / 2 + GScreen.VerSize / 2 + vMoveScrren;
-	//	if (DrawEndY >= GScreen.VerSize) DrawEndY = GScreen.VerSize - 1;
+		// ?????
+		// 원근투영
+		// 어떤 물체가 왼쪽으로 2미터 떨어진 위치에 있다.
+		// 화면에 가까울때는 화면을 많이 돌려야하고, 크게 보인다.
+		// 화면에서 멀때는 화면의 중앙에 가까운곳에 작게 보인다.
+		// transformX / transformY 이게 화면에서 멀수록 가운데로오게 해준다.
+		// 이 값은 -1 < X < 1인데 화면에는 음수 좌표계가 없으니까 +1
+		// 0 < x < 2 범위의 X를 0~130까지의 정수로 변환
+		// 스프라이트가 찍힐 X 좌표
+		int SpriteScrrenX = int((GScreen->SceneHorSize / 2) * (1 + transformX / transformY));
 
-	//	// 스프라이트의 너비
-	//	int SpriteWidth = (int)(abs(int(GScreen.VerSize / transformY)) / uDiv);
-
-	//	int DrawStartX = -SpriteWidth / 2 + SpriteScrrenX;
-	//	if (DrawStartX < 0) DrawStartX = 0;
-	//	int DrawEndX = SpriteWidth / 2 + SpriteScrrenX;
-	//	if (DrawEndX >= GScreen.HorSize) DrawEndX = GScreen.HorSize;
-
-	//	for (int Stripe = DrawStartX; Stripe < DrawEndX; Stripe++)
-	//	{
-	//		for (int j = DrawStartY; j < DrawEndY; j++)
-	//		{
-	//			// 현재 픽셀이 텍스쳐의 가로에서 몇번째인지 확인
-	//			// (현재 위치- 시작 위치) * 텍스쳐 크기 / 전체 너비
-	//			int texX = int(256 * (Stripe - (-SpriteWidth / 2 + SpriteScrrenX)) * SpriteTextureTest_RowSize / SpriteWidth) / 256;
-	//			//int texX = int(256 * (stripe - (-spriteWidth / 2 + spriteScreenX)) * texWidth / spriteWidth) / 256;
-
-	//			// 경계 안으로 들어 오도록
-	//			if (texX < 0) texX = 0;
-	//			if (texX >= SpriteTextureTest_RowSize) texX = SpriteTextureTest_RowSize - 1;
-
-	//			// 1. transformY이 0이하면 화면의 뒤쪽
-	//			// 2. i가 화면에 있는지
-	//			// 3. 벽보다 가까이 있는지
-	//			if (transformY > 0 && Stripe >= 0 && Stripe < GScreen.HorSize && transformY < GScreen.Zbuffer[Stripe])
-	//			{
-	//				//256 and 128 factors to avoid floats 실수를 피하기 위해서 이걸 곱했다는데 잘 몰루
-	//				int d = (j - vMoveScrren) * 256 - GScreen.VerSize * 128 + SpriteHeight * 128;
-	//				int texY = ((d * SpriteTextureTest_RowSize) / SpriteHeight) / 256;
-
-	//				// 경계 안으로 들어 오도록
-	//				if (texY < 0) texY = 0;
-	//				if (texY >= SpriteTextureTest_RowSize) texY = SpriteTextureTest_RowSize - 1;
-
-	//				//TODO 고치기
-	//				wchar_t SpriteChar = CurrentSprite->SpriteTexture[0][texY][texX];
+		//--------------------------
+		//Scailing					|
+		//--------------------------
+		// rkfh로 몇배 줄일건지
+		const float uDiv = 1;
+		// 세로로 몇배 줄일건지
+		const float vDiv = 1;
+		// 위로 몇칸 갈건지 
+		// 이 값들은 스프라이트마다 가지고 있으면 좋을 듯 함;
+		int vMoveScrren = 3;
 
 
-	//				//GScreen.PrintChar(SpriteChar, Stripe, j);
+		// 스프라이트의 높이
+		// 어안 렌즈 방지를 위해 실제 거리 말고 transformY 사용
+		// 스프라이트의 높이가 화면에 들어가 있을수록 작아짐( 플레이어로 부터 멀리 있을수록 작아짐)
+		int SpriteHeight = (int)(abs(int(GScreen->SceneVerSize / transformY)) / vDiv);
+		//세로 비율 조정
 
-	//				// 공백 처리 (텍스처 배열에서 ' ' 즉, 빈 공간은 투명화 처리하여 그리지 않음)
-	//				if (SpriteChar != L' ')
-	//				{
-	//					// GScreen의 i(가로), j(세로) 좌표에 글자(spriteChar)를 그리는 함수를 호출하세요.
-	//					// 예시: GScreen.Buffer[j][i] = spriteChar;
-	//					GScreen.PrintChar(SpriteChar, Stripe, j);
-	//				}
-	//			}
-	//		}
-	//	}
-	//}
+		int DrawStartY = -SpriteHeight / 2 + GScreen->SceneVerSize / 2 + vMoveScrren;
+		if (DrawStartY < 0) DrawStartY = 0;
+		int DrawEndY = SpriteHeight / 2 + GScreen->SceneVerSize / 2 + vMoveScrren;
+		if (DrawEndY >= GScreen->SceneVerSize) DrawEndY = GScreen->SceneVerSize - 1;
+
+		// 스프라이트의 너비
+		int SpriteWidth = (int)(abs(int(GScreen->SceneHorSize / transformY)) / uDiv);
+
+		int DrawStartX = -SpriteWidth / 2 + SpriteScrrenX;
+		if (DrawStartX < 0) DrawStartX = 0;
+		int DrawEndX = SpriteWidth / 2 + SpriteScrrenX;
+		if (DrawEndX >= GScreen->SceneHorSize) DrawEndX = GScreen->SceneHorSize;
+
+		for (int Stripe = DrawStartX; Stripe < DrawEndX; Stripe++)
+		{
+			for (int j = DrawStartY; j < DrawEndY; j++)
+			{
+				// 현재 픽셀이 텍스쳐의 가로에서 몇번째인지 확인
+				// (현재 위치- 시작 위치) * 텍스쳐 크기 / 전체 너비
+				int texX = int(256 * (Stripe - (-SpriteWidth / 2 + SpriteScrrenX)) * (CurrentSprite->Width) / SpriteWidth) / 256;
+				//int texX = int(256 * (stripe - (-spriteWidth / 2 + spriteScreenX)) * texWidth / spriteWidth) / 256;
+
+				// 경계 안으로 들어 오도록
+				if (texX < 0) texX = 0;
+				if (texX >= (CurrentSprite->Width)) texX = (CurrentSprite->Width) - 1;
+
+				// 1. transformY이 0이하면 화면의 뒤쪽
+				// 2. i가 화면에 있는지
+				// 3. 벽보다 가까이 있는지
+				if (transformY > 0 && Stripe >= 0 && Stripe < GScreen->SceneHorSize && transformY < GScreen->Zbuffer[Stripe])
+				{
+					//256 and 128 factors to avoid floats 실수를 피하기 위해서 이걸 곱했다는데 잘 몰루
+					int d = (j - vMoveScrren) * 256 - GScreen->SceneVerSize * 128 + SpriteHeight * 128;
+					int texY = ((d * (CurrentSprite->Height)) / SpriteHeight) / 256;
+
+					// 경계 안으로 들어 오도록
+					if (texY < 0) texY = 0;
+					if (texY >= (CurrentSprite->Height)) texY = (CurrentSprite->Height) - 1;
+
+					wchar_t SpriteChar = CurrentSprite->SpriteTexture[SpriteIndex][texY][texX];
+
+					//GScreen.PrintChar(SpriteChar, Stripe, j);
+
+					// 공백 처리 ( 빈 공간은 그리지 않음)
+					if (SpriteChar != L' ')
+					{
+						int Attribute = CurrentSprite->BaseAttribute;
+						if (SpriteChar != L'▒')
+							Attribute = SCREEN_TEXT_COLOR_WHITE;
+
+						GScreen->PrintChar(SpriteChar, Stripe + 1, j + 1, Attribute);
+					}
+
+					MiniMap[static_cast<int>(CurrentTransform->Pos.Y)][static_cast<int>(CurrentTransform->Pos.X)] = true;
+				}
+			}
+		}
+	}
 }
-
-void Renderer::DrawObject(const WorldManager* World)
-{}
 
 void Renderer::Draw3DGrid(const WorldManager* World)
 {
@@ -440,22 +449,22 @@ void Renderer::DrawEnemy(const WorldManager* World)
 
 	const int WIDTH = GScreen->SceneHorSize;
 	const int HEIGHT = GScreen->SceneVerSize;
-	const vector<FEnemy*>* EnemyVec = World->GetEnemyVec();
+	const vector<FEnemy*> EnemyVec = World->GetEnemyVec();
 
-	vector<int>		EnemyOrder(EnemyVec->size());
-	vector<double>	EnemyDistance(EnemyVec->size());
+	vector<int>		EnemyOrder(EnemyVec.size());
+	vector<double>	EnemyDistance(EnemyVec.size());
 
-	for (int i = 0; i < EnemyVec->size(); i++)
+	for (int i = 0; i < EnemyVec.size(); i++)
 	{
 		EnemyOrder[i] = i;
-		EnemyDistance[i] = GetSqrDist(PlayerTransform->GetPos(), (*EnemyVec)[i]->GetTransform()->GetPos());
+		EnemyDistance[i] = GetSqrDist(PlayerTransform->GetPos(), EnemyVec[i]->GetTransform()->GetPos());
 	}
 
-	SortSprite(&EnemyOrder, &EnemyDistance, static_cast<int>(EnemyVec->size()));
+	SortSprite(&EnemyOrder, &EnemyDistance, static_cast<int>(EnemyVec.size()));
 
-	for (int i = 0; i < EnemyVec->size(); i++)
+	for (int i = 0; i < EnemyVec.size(); i++)
 	{
-		FEnemy* CurrentEnemy = (*EnemyVec)[EnemyOrder[i]];
+		FEnemy* CurrentEnemy = EnemyVec[EnemyOrder[i]];
 		FSprite* CurrentSprite = CurrentEnemy->GetSprite();
 		FTransform* CurrentTransform = CurrentEnemy->GetTransform();
 		int CreatureState = static_cast<int>(CurrentEnemy->GetState());
@@ -488,7 +497,7 @@ void Renderer::DrawEnemy(const WorldManager* World)
 		
 		//TODO FSprite의 값으로 고치기
 		// 가로 몇배 줄일건지
-		const float uDiv = 1;
+		const float uDiv = 4;
 		// 세로로 몇배 줄일건지
 		const float vDiv = 2;
 		// 위로 몇칸 갈건지 
@@ -509,7 +518,7 @@ void Renderer::DrawEnemy(const WorldManager* World)
 		if (DrawEndY >= GScreen->SceneVerSize) DrawEndY = GScreen->SceneVerSize - 1;
 
 		// 스프라이트의 너비
-		int SpriteWidth = (int)(abs(int(GScreen->SceneVerSize / transformY)) / uDiv);
+		int SpriteWidth = (int)(abs(int(GScreen->SceneHorSize / transformY)) / uDiv);
 
 		int DrawStartX = -SpriteWidth / 2 + SpriteScrrenX;
 		if (DrawStartX < 0) DrawStartX = 0;
@@ -523,12 +532,12 @@ void Renderer::DrawEnemy(const WorldManager* World)
 				// 현재 픽셀이 텍스쳐의 가로에서 몇번째인지 확인
 				// (현재 위치- 시작 위치) * 텍스쳐 크기 / 전체 너비
 				// 256 안곱하니까 스프라이트 원래 모양이 안나옴
-				int texX = int(256 * (Stripe - (-SpriteWidth / 2 + SpriteScrrenX)) * (CurrentSprite->Height) / SpriteWidth) / 256;
+				int texX = int(256 * (Stripe - (-SpriteWidth / 2 + SpriteScrrenX)) * (CurrentSprite->Width) / SpriteWidth) / 256;
 				//int texX = int(256 * (stripe - (-spriteWidth / 2 + spriteScreenX)) * texWidth / spriteWidth) / 256;
 
 				// 경계 안으로 들어 오도록
 				if (texX < 0) texX = 0;
-				if (texX >= (CurrentSprite->Height)) texX = (CurrentSprite->Height) - 1;
+				if (texX >= (CurrentSprite->Width)) texX = (CurrentSprite->Width) - 1;
 
 				// 1. transformY이 0이하면 화면의 뒤쪽
 				// 2. i가 화면에 있는지
@@ -537,13 +546,12 @@ void Renderer::DrawEnemy(const WorldManager* World)
 				{
 					//256 and 128 factors to avoid floats 실수를 피하기 위해서 이걸 곱했다는데 잘 몰루
 					int d = (j - vMoveScrren) * 256 - GScreen->SceneVerSize * 128 + SpriteHeight * 128;
-					int texY = ((d * (CurrentSprite->Width)) / SpriteHeight) / 256;
+					int texY = ((d * (CurrentSprite->Height)) / SpriteHeight) / 256;
 
 					// 경계 안으로 들어 오도록
 					if (texY < 0) texY = 0;
-					if (texY >= (CurrentSprite->Width)) texY = (CurrentSprite->Width) - 1;
+					if (texY >= (CurrentSprite->Height)) texY = (CurrentSprite->Height) - 1;
 
-					//TODO 고치기(SpriteIndex)
 					ECreatureSpriteIndex SpriteIndex = CurrentEnemy->GetSpriteIndex();
 					switch (SpriteIndex)
 					{
@@ -578,11 +586,9 @@ void Renderer::DrawEnemy(const WorldManager* World)
 
 					//GScreen.PrintChar(SpriteChar, Stripe, j);
 
-					// 공백 처리 (텍스처 배열에서 ' ' 즉, 빈 공간은 투명화 처리하여 그리지 않음)
+					// 공백 처리 ( 빈 공간은 그리지 않음)
 					if (SpriteChar != L' ')
 					{
-						// GScreen의 i(가로), j(세로) 좌표에 글자(spriteChar)를 그리는 함수를 호출하세요.
-						// 예시: GScreen.Buffer[j][i] = spriteChar;
 						int Attribute = CurrentSprite->BaseAttribute;
 						if (SpriteChar != L'▒')
 							Attribute = SCREEN_TEXT_COLOR_WHITE;
@@ -668,27 +674,84 @@ void Renderer::DrawPlayerStatus(const WorldManager* World)
 	int VerIndex = (GScreen->TotalHorSize - 1) / 3;
 	int RightBottomX = LeftTopX + VerIndex - 2;
 	int RightBottomY = GScreen->TotalVerSize - 1;
+	int StrSize = 0;
 	wstringstream Wss;
 	FPlayer* Player = World->GetPlayer();
 
+	// 체력 출력
 	Wss.clear();
 	Wss.str(L"");
-	Wss << std::setfill(L'0') << fixed << setprecision(2) << std::setw(2)
-		<< L"Hp   : ";
-	
+	Wss << L"Hp   : ";
 	int Cnt = Player->GetHp() / 5;
+	int MaxCnt = Player->GetmaxHp() / 5;
 
+	StrSize = static_cast<int>(Wss.str().size()) + MaxCnt;
 	for (int i = 0; i < Cnt; i++)
 		Wss << L"■";
+	int HpBarX =(VerIndex - StrSize)/ 2;
 
-	GameEngine::GetInstance()->GetScreen()->PrintString(Wss.str(), LeftTopX, (LeftTopY + RightBottomY)/2);
+	GScreen->PrintString(Wss.str(), HpBarX, (LeftTopY + RightBottomY)/2);
+	// 탈출 조건 출력
 
+	std::vector<std::wstring> XMarkArt = 
+	{
+		L"██    ██",
+		L" ██  ██ ",
+		L"   ██   ",
+		L" ██  ██ ",
+		L"██    ██"
+	};
+
+	std::vector<std::wstring> OMarkArt=
+	{
+		L" ██████ ",
+		L"██    ██",
+		L"██    ██",
+		L"██    ██",
+		L" ██████ "
+	};
+	int MarkX = (VerIndex - StrSize) / 3;
+	int PrintCount = World->GetKeyCount();
+	int Ypivot = 2;
+	int SecondAreaX = LeftTopX + VerIndex + 2;
+
+	int Padding = abs(VerIndex - StrSize * KeyCountForExit) / (KeyCountForExit + 1);
+	for (int i = 0; i < KeyCountForExit; i++)
+	{
+		if (PrintCount > 0)
+		{
+			StrSize = static_cast<int>(OMarkArt[0].size());
+			int CurrentArtX = SecondAreaX + (VerIndex / KeyCountForExit) * i;
+			int RowSize = static_cast<int>(OMarkArt.size());
+			for (int j = 0; j < RowSize; j++)
+			{
+				GScreen->PrintString(OMarkArt[j], CurrentArtX, (LeftTopY + Ypivot + j), FOREGROUND_GREEN);
+			}
+			PrintCount--;
+		}
+		else
+		{
+			StrSize = static_cast<int>(OMarkArt[0].size());
+			int CurrentArtX = SecondAreaX + (VerIndex / KeyCountForExit) * i;
+			int RowSize = static_cast<int>(XMarkArt.size());
+			StrSize = static_cast<int>(XMarkArt[0].size());
+			for (int j = 0; j < RowSize; j++)
+			{
+				GScreen->PrintString(XMarkArt[j], CurrentArtX, (LeftTopY + Ypivot + j), FOREGROUND_RED);
+			}
+		}
+
+	}
+
+
+	// 탄약 출력
 	Wss.clear();
 	Wss.str(L"");
-	Wss << std::setfill(L'0') << fixed << setprecision(2) << std::setw(2)
-		<< L"Bullet: " << Player->GetBullet() << L" / " << Player->GetMaxBullet();
+	Wss << L"Bullet: " << Player->GetBullet() << L" / " << Player->GetMaxBullet();
 
-	GameEngine::GetInstance()->GetScreen()->PrintString(Wss.str(), LeftTopX + 2 * VerIndex, (LeftTopY + RightBottomY) / 2);
+	StrSize = static_cast<int>(Wss.str().size());
+	int BulletX = (VerIndex - StrSize) / 2;
+	GScreen->PrintString(Wss.str(), LeftTopX + 2 * VerIndex + BulletX, (LeftTopY + RightBottomY) / 2);
 }
 
 void Renderer::DrawPlayerHud(const WorldManager* World)
@@ -743,7 +806,6 @@ void Renderer::DrawPlayerHud(const WorldManager* World)
 
 				wchar_t SpriteChar = WeponHudSprite->SpriteTexture[HudStateIndex][texY][texX];
 
-				//TODO 스케일 대응하기
 				/*GScreen.PrintChar(SpriteChar, Stripe, j);*/
 
 				// 공백 처리 (텍스처 배열에서 ' ' 즉, 빈 공간은 투명화 처리하여 그리지 않음)
@@ -910,7 +972,7 @@ void Renderer::DrawMainMenu(const WorldManager* World)
 
 	if (World->GetMainIndex() == EMainMenu::StartGame)
 	{
-		GScreen->PrintString(L" ▶ " + StartStr + L" ◀", CenterX - static_cast<int>(StartStr.size()/2), StartGameY, SCREEN_TEXT_COLOR_WHITE);
+ 		GScreen->PrintString(L" ▶ " + StartStr + L" ◀", CenterX - static_cast<int>(StartStr.size()/2), StartGameY, SCREEN_TEXT_COLOR_WHITE);
 		GScreen->PrintString(L"   " + ExitStr + L"  ", CenterX - static_cast<int>(ExitStr.size()/2), ExitGameY, SCREEN_TEXT_COLOR_WHITE);
 	}
 	else if (World->GetMainIndex() == EMainMenu::ExitGame)
@@ -996,6 +1058,7 @@ void Renderer::DrawMiniMap(const WorldManager* World)
 	int MiniMapLeftTopY = 0;
 	int pivotX = 0;
 	int pivotY = 1;
+	int BaseAttribute = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
 
 
 	
@@ -1003,9 +1066,23 @@ void Renderer::DrawMiniMap(const WorldManager* World)
 	{
 		for (int j = 0; j < World->mapHeight; j++)
 		{
+			BaseAttribute = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
 			wchar_t SpriteChar = L' ';
-			if (MiniMap[j][j] == true)
-				SpriteChar = L'█';
+			if (MiniMap[j][i] == true)
+			{
+				if (World->GetWorldMap()[j][i] == static_cast<int>(Env::WALL))
+					SpriteChar = L'█';
+				else if (World->GetWorldMap()[j][i] == static_cast<int>(Env::KEY))
+				{
+					SpriteChar = L'★';
+					BaseAttribute = FOREGROUND_GREEN | FOREGROUND_BLUE;
+				}
+				else if (World->GetWorldMap()[j][i] == static_cast<int>(Env::EXIT))
+				{
+					SpriteChar = L'█';
+					BaseAttribute = FOREGROUND_RED;
+				}
+			}
 
 			if (i == 0 || j == 0)
 				SpriteChar = L'█';
@@ -1014,7 +1091,7 @@ void Renderer::DrawMiniMap(const WorldManager* World)
 				SpriteChar = L'█';
 
 			///GScreen->PrintChar(SpriteChar, j + MiniMapLeftTopX, i);
-			GScreen->PrintChar(SpriteChar, i + MiniMapLeftTopX + pivotX, j + pivotY);
+			GScreen->PrintChar(SpriteChar, i + MiniMapLeftTopX + pivotX, j + pivotY, BaseAttribute);
 		}
 	}
 	wchar_t SpriteChar = L'⮝';
@@ -1105,10 +1182,10 @@ void Renderer::DrawDeathMenu(const WorldManager* World)
 		L"   ██     ██████   ██████       ██████  ██ ████████ ██████  "
 	};
 
-	int ArtWidth = 60; // 아스키아트의 대략적인 글자 수 가로 길이
+	int ArtWidth = static_cast<int>(DeathArt[0].size());
 	int ArtX = (GScreen->TotalHorSize - ArtWidth) / 2;
-	int ArtY = MinY + ((MaxY - MinY) / 2) - 4; // 상하 정중앙 배치 조정
-	int RedAttr = FOREGROUND_RED | FOREGROUND_INTENSITY; // 고휘도 빨간색
+	int ArtY = MinY + ((MaxY - MinY) / 2) - 4;
+	int RedAttr = FOREGROUND_RED | FOREGROUND_INTENSITY;
 
 	for (int i = 0; i < 5; i++)
 	{
@@ -1130,11 +1207,6 @@ void Renderer::DrawClearMenu(const WorldManager* world)
 	int MinY = GScreen->TotalVerSize / 5;
 	int MaxY = MinY * 4;
 
-	int Msg1X = GScreen->TotalHorSize / 4;
-	int Msg1Y = MinY + 1;
-	int Msg2X = Msg1X;
-	int Msg2Y = (GScreen->TotalVerSize + Msg1Y) / 2;
-
 	const int ArrowSpace = 5;
 
 	// Draw OutLine
@@ -1155,24 +1227,117 @@ void Renderer::DrawClearMenu(const WorldManager* world)
 				GScreen->PrintChar(L'━', j, i);
 			GScreen->PrintChar(L'┛', MaxX, i);
 		}
-		else if (i == Msg1Y)
-		{
-			GScreen->PrintChar(L'┃', MinX, i);
-
-			GScreen->PrintString(L"Congratulation! You Clear The Game", Msg1X, Msg1Y);
-
-			GScreen->PrintChar(L'┃', MaxX, i);
-		}
-		else if (i == Msg2Y)
-		{
-			GScreen->PrintChar(L'┃', MinX, i);
-			GScreen->PrintString(L"Press SpaceBar To Main", Msg2X, Msg2Y);
-			GScreen->PrintChar(L'┃', MaxX, i);
-		}
 		else
 		{
 			GScreen->PrintChar(L'┃', MinX, i);
 			GScreen->PrintChar(L'┃', MaxX, i);
 		}
+
+		std::wstring Msg = L"Congratulation! You Won The Game !";
+		int MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+		int MsgY = MinY + ((MaxY - MinY) / 3);
+		GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+		std::vector<std::pair<int, float>> Records = world->GetClearRecord();
+		if (Records.size() == 0)
+		{
+			Msg = L"New Record!";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			wstringstream Wss;
+			Wss << L"Score: " << world->GetPlayer()->GetScore() << L",    " << "Time: " << world->GetAmountTime();
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+		}
+		else if (Records[0].first < world->GetPlayer()->GetScore())
+		{
+			Msg = L"New Record!";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			wstringstream Wss;
+			Wss << L"Score: " << world->GetPlayer()->GetScore() << L",    " << "Time: " << world->GetAmountTime();
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Msg = L"Best Record Before";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Wss.str(L"");
+			Wss << L"Score: " << Records[0].first << L",    " << "Time: " << Records[0].second;
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+		}
+		else if (Records[0].first == world->GetPlayer()->GetScore() && (Records[0].second) >= world->GetAmountTime())
+		{
+			Msg = L"New Record!";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			wstringstream Wss;
+			Wss << L"Score: " << world->GetPlayer()->GetScore() << L",    " << "Time: " << world->GetAmountTime();
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Msg = L"Best Record Before";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Wss.str(L"");
+			Wss << L"Score: " << Records[0].first << L",    " << "Time: " << Records[0].second;
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+		}
+		else
+		{
+			wstringstream Wss;
+			Msg =L"Your Record";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Wss << L"Score: " << world->GetPlayer()->GetScore() << L",    " << "Time: " << world->GetAmountTime();
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Msg = L"Best Record";
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 3;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+
+			Wss.str(L"");
+			Wss << L"Score: " << Records[0].first << L",    " << "Time: " << Records[0].second;
+			Msg = Wss.str();
+			MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+			MsgY = MsgY + 1;
+			GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+		}
+
+
+		// 3. 하단 안내 메시지 (중앙 정렬)
+		Msg = L"PRESS SPACEBAR TO MAIN MENU";
+		MsgX = (GScreen->TotalHorSize - static_cast<int>(Msg.length())) / 2;
+		MsgY = MaxY - 3;
+		GScreen->PrintString(Msg, MsgX, MsgY, SCREEN_TEXT_COLOR_WHITE);
+		
 	}
 }

@@ -1,5 +1,8 @@
 #include <queue>
 #include <unordered_map>
+#include <fstream>
+#include <sstream>
+#include <algorithm>
 
 #include "WorldManager.h"
 #include "Utils.h"
@@ -19,132 +22,245 @@ WorldManager::~WorldManager()
 			EnemyVec[i] = nullptr;
 		}
 	}
+
+	for (int i = 0; i < SpriteObjectVec.size(); i++)
+	{
+		if (SpriteObjectVec[i])
+		{
+			delete SpriteObjectVec[i];
+			SpriteObjectVec[i] = nullptr;
+		}
+	}
 }
 
 void WorldManager::Init()
 {
+
+	ParseRecord(ReadClearRecords());
+
 	// Game Loop
 	WorldMap =
 	{
-		{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}, // 0
-		{1,2,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,2,1}, // 1
-		{1,0,1,1,0,1,0,1,1,1,1,0,1,1,1,1,0,0,1,0,1,1,0,1}, // 2
-		{1,0,1,0,0,0,0,1,0,0,1,0,1,0,0,1,0,0,0,0,0,1,0,1}, // 3
-		{1,0,1,0,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,0,1,0,1}, // 4
-		{1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1}, // 5
-		{1,0,1,1,0,0,1,0,1,1,1,0,1,1,1,0,1,0,0,1,0,1,0,1}, // 6
-		{1,0,1,1,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,1,0,1}, // 7
-		{1,0,0,1,0,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,0,1}, // 8
-		{1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 9
-		{1,0,0,0,1,1,1,0,1,1,0,0,0,1,1,0,1,1,1,0,1,1,0,1}, // 10
-		{1,0,1,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,1}, // 11
-		{1,0,1,1,1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,1,1,0,1,1}, // 12
-		{1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 13
-		{1,1,1,0,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,1,1,0,1}, // 14
-		{1,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1,0,0,1}, // 15
-		{1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,0,1,1}, // 16
-		{1,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1}, // 17
-		{1,0,0,0,0,0,0,0,1,0,1,1,0,0,1,0,1,1,1,0,1,1,0,1}, // 18
-		{1,0,0,0,0,1,1,0,0,0,1,1,0,0,0,0,1,0,1,0,0,1,0,1}, // 19
-		{1,0,0,0,0,1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,0,1,0,1}, // 20
-		{1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 21
-		{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,1}, // 22
-		{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}  // 23
+			{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}, // 0
+			{1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,1}, // 1  <- [1,1] 첫 번째 열쇠, [1,22] 최종 탈출 깃발
+			{1,1,1,0,1,0,1,1,0,1,0,1,1,1,0,1,0,1,1,1,1,1,0,1}, // 2
+			{1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1}, // 3  <- [3,3] 적 배치 추천 (코너 기습)
+			{1,0,1,1,0,1,1,0,1,1,1,1,0,1,1,1,1,1,1,1,0,0,0,1}, // 4
+			{1,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,1,0,1}, // 5
+			{1,0,1,0,1,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1,0,1}, // 6
+			{1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,1,0,1,0,0,0,1}, // 7  <- [7,6] 방 형태의 넓은 중앙 광장 영역
+			{1,1,1,0,1,0,1,1,0,1,1,0,1,1,1,1,0,1,0,1,1,1,0,1}, // 8
+			{1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,1}, // 9  <- [9,7] 두 번째 열쇠 숨겨진 방
+			{1,0,1,1,1,0,1,1,1,0,1,1,1,1,0,1,0,1,1,1,0,1,0,1}, // 10
+			{1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,1,0,1,0,1}, // 11 <- [11,7] 적 순찰 구역 설정에 최적
+			{1,0,1,0,1,1,0,1,1,1,1,1,0,1,0,1,1,1,0,1,0,0,0,1}, // 12
+			{1,0,1,0,1,0,0,0,0,0,0,1,0,1,0,0,0,1,0,1,0,1,0,1}, // 13
+			{1,0,1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,1,0,1,0,1,0,1}, // 14
+			{1,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,1}, // 15
+			{1,1,1,1,1,1,1,0,0,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1}, // 16
+			{1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1}, // 17 <- [17,3] 우회로 기로
+			{1,0,1,1,1,0,1,1,0,1,1,1,1,1,0,1,0,1,1,0,1,1,1,1}, // 18
+			{1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1}, // 19
+			{1,0,1,0,1,1,1,0,1,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1}, // 20
+			{1,9,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1}, // 21 <- [21,2] 플레이어 스타트 지점 (안전 구역)
+			{1,0,1,0,0,0,1,0,0,0,1,0,1,0,1,0,1,0,0,0,0,1,0,1}, // 22
+			{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}  // 23
 	};
-	//WorldMap =
-	//{
-	//	{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}, // 0
-	//	{1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 1
-	//	{1,0,1,1,0,1,0,1,1,1,1,0,1,1,1,1,0,0,1,0,1,1,0,1}, // 2
-	//	{1,0,1,0,0,0,0,1,0,0,1,0,1,0,0,1,0,0,0,0,0,1,0,1}, // 3
-	//	{1,0,1,0,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,0,1,0,1}, // 4
-	//	{1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1}, // 5
-	//	{1,0,1,1,0,0,1,0,1,1,1,0,1,1,1,0,1,0,0,1,0,1,0,1}, // 6
-	//	{1,0,1,1,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,1,0,1}, // 7
-	//	{1,0,0,1,0,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,0,1}, // 8
-	//	{1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 9
-	//	{1,0,0,0,1,1,1,0,1,1,0,0,0,1,1,0,1,1,1,0,1,1,0,1}, // 10
-	//	{1,0,1,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,1}, // 11
-	//	{1,0,1,1,1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,1,1,0,1,1}, // 12
-	//	{1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 13
-	//	{1,1,1,0,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,1,1,0,1}, // 14
-	//	{1,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1,0,0,1}, // 15
-	//	{1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,0,1,1}, // 16
-	//	{1,1,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1}, // 17
-	//	{1,1,0,0,0,1,1,0,1,0,1,1,0,0,1,0,1,1,1,0,1,1,0,1}, // 18
-	//	{1,1,0,1,0,1,1,0,0,0,1,1,0,0,0,0,1,0,1,0,0,1,0,1}, // 19
-	//	{1,1,0,1,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,0,1,0,1}, // 20
-	//	{1,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1}, // 21
-	//	{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}, // 22
-	//	{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}  // 23
-	//};
-
-	ExitPos = { 22, 22 };
 
 	CreatureMap = std::vector<std::vector<std::list<Creature*>>>(mapWidth, std::vector<std::list<Creature*>>(mapHeight, std::list<Creature*>()));
+	SpawnObject();
 
-	FCreatureBaseStat PlayerStat = { 50, 100, 100 };
-	FPos PlayerPos = { 2.5, 21.5 };
-	FVec PlayerDirVec = { 0.0, -1.0 };
-	double PlaneSize = 0.66;
-	FTransform PlayerTranform =
-	{
-		PlayerPos,
-		PlayerDirVec,
-		PlaneSize
-	};
+	// Pause Loop
+	PauseMenuIndex = EPauseMenu::Resume;
+	MainMenuIndex = EMainMenu::StartGame;
+	DeathMenuIndex = EDeathMenu::GotoMain;
 
-	FSprite PlayerWeponHudSprite =
+}
+
+void WorldManager::UpdateBeforeGameLoop()
+{
+	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
+	if (KeyState.KEYSpaceDown)
 	{
-		0,
-		0,
-		0,
-		FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE,
+		HandleMainMenu();
+	}
+	else if (KeyState.DownArrowDown)
+	{
+		int CurrentIndex = static_cast<int>(MainMenuIndex);
+		int UpperBound = static_cast<int>(EMainMenu::EMainMenuLen);
+		if (CurrentIndex + 1 >= UpperBound)
 		{
-			{
-				L"         ⠶        ",
-				L"      ⡔⠉⠉⠉⠉⠉⢢     ",
-				L"     ⢰⠁⠄⠄⠄⠄⠠⠈⡆    ",
-				L"     ⡥⠭⢭⠉⠉⠉⡭⠭⢬    ",
-				L"    ⣌⣀⣛⣸⣤⣤⣤⣇⣛⣀⣡   ",
-				L"   ⣸⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣇  ",
-				L"   ⡇⣿⣿⡞⠉⠉⠉⠉⠉⢳⣿⣿⢸  ",
-				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
-				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
-				L"   ⡇⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢸  ",
-				L"    ⠙⢿⣿⣿⣿⣿⣿⣿⣿⡿⠋   ",
-				L"     ⢸⣿⣿⣿⣿⣿⣿⣿⡇    ",
-			},
-
-			{
-				L"     ⣿⣿⣿⣿⠶⣿⣿⣿⣿    ",
-				L"  ⣿⣿⣿⣿⡔⠉⠉⠉⠉⠉⢢⣿⣿⣿⣿ ",
-				L"  ⣿⣿⣿⢰⠁⠄⠄⠄⠄⠠⠈⡆⣿⣿⣿ ",
-				L"  ⣿⣿⣿⡥⠭⢭⠉⠉⠉⡭⠭⢬⣿⣿⣿ ",
-				L" ⣿⣿⣿⣌⣀⣛⣸⣤⣤⣤⣇⣛⣀⣡⣿⣿⣿",
-				L" ⣿⣿⣸⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣇⣿⣿",
-				L"   ⡇⣿⣿⡞⠉⠉⠉⠉⠉⢳⣿⣿⢸  ",
-				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
-				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
-				L"   ⡇⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢸  ",
-				L"    ⠙⢿⣿⣿⣿⣿⣿⣿⣿⡿⠋   ",
-				L"     ⢸⣿⣿⣿⣿⣿⣿⣿⡇    ",
-			}
+			MainMenuIndex = EMainMenu::StartGame;
 		}
-	};
-
-	Player = new FPlayer(PlayerStat, PlayerTranform, PlayerWeponHudSprite);
-
-	FCreatureBaseStat EnemyStat = { 10, 200, 200 };
-	FPos EnemyPos = { 2.5, 18.5 };
-	FVec EnemyDirVec = { 0.0, -1.0 };
-	PlaneSize = 0.66;
-	FTransform EnemyTranform =
+		else
+		{
+			MainMenuIndex = static_cast<EMainMenu>(CurrentIndex + 1);
+		}
+	}
+	else if (KeyState.UpArrowDown)
 	{
-		EnemyPos,
-		EnemyDirVec,
-		PlaneSize
-	};
+		int CurrentIndex = static_cast<int>(MainMenuIndex);
+		int LowerBound = static_cast<int>(EMainMenu::None);
+		if (CurrentIndex - 1 <= LowerBound)
+		{
+			MainMenuIndex = EMainMenu::ExitGame;
+		}
+		else
+		{
+			MainMenuIndex = static_cast<EMainMenu>(CurrentIndex - 1);
+		}
+	}
+}
+
+void WorldManager::UpdateGameLoop()
+{
+	if (GetIsPlayerDead())
+	{
+		UpdateOnPlayerDeath();
+	}
+	else if (IsClear)
+	{
+		UpdateOnClear();
+	}
+	else
+	{
+		PlayerUpdate();
+		EnemiesUpdate();
+		CheckExitCondition();
+		AmountTime += GameEngine::GetInstance()->GetDeltaTime();
+	}
+}
+
+void WorldManager::UpdatePauseLoop()
+{
+	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
+	if (KeyState.KEYSpaceDown)
+	{
+		HandlePuaeMenu();
+	}
+	else if (KeyState.DownArrowDown)
+	{
+		int CurrentIndex = static_cast<int>(PauseMenuIndex);
+		int UpperBound = static_cast<int>(EPauseMenu::EPauseMenuLen);
+		if (CurrentIndex + 1 >= UpperBound)
+		{
+			PauseMenuIndex = EPauseMenu::Resume;
+		}
+		else
+		{
+			PauseMenuIndex = static_cast<EPauseMenu>(CurrentIndex + 1);
+		}
+	}
+	else if (KeyState.UpArrowDown)
+	{
+		int CurrentIndex = static_cast<int>(PauseMenuIndex);
+		int LowerBound = static_cast<int>(EPauseMenu::None);
+		if (CurrentIndex - 1 <= LowerBound)
+		{
+			PauseMenuIndex = EPauseMenu::Exit;
+		}
+		else
+		{
+			PauseMenuIndex = static_cast<EPauseMenu>(CurrentIndex - 1);
+		}
+	}
+}
+
+void WorldManager::PlayerUpdate()
+{
+	Player->Update(this);
+}
+
+void WorldManager::EnemiesUpdate()
+{
+	// 죽은 Enemy WolrdManger에서 일괄 삭제
+	// Ondead에서는 죽었다고 표시만
+	// 여기서 순회해서 표시된 아이들을 지움
+	int EnemySize = static_cast<int>(EnemyVec.size());
+	for (int i = EnemySize -1; i >= 0; i--)
+	{
+		// 죽은 상태이면
+		if (EnemyVec[i]->GetState() == ECreatureState::Dead)
+		{
+			// 격자 정보에서 지우기
+			FPos CurrPos = EnemyVec[i]->GetTransform()->GetPos();
+			std::list<Creature*>& CurrList = CreatureMap[static_cast<int>(CurrPos.Y)][static_cast<int>(CurrPos.X)];
+			auto itr = std::find(CurrList.begin(), CurrList.end(), EnemyVec[i]);
+			if (itr != CurrList.end())
+			{
+				CurrList.erase(itr);
+			}
+
+			// 할당 해제
+			delete EnemyVec[i];
+			EnemyVec[i] = nullptr;
+
+			// 적 정보 리스트에서 삭제
+			EnemyVec.erase(EnemyVec.begin() + i);
+		}
+		else
+		{
+			//시야각 안에있는 적들만 Update();
+			if (EnemyVec[i]->GetIsInSight())
+				EnemyVec[i]->Update(this);
+
+			EnemyVec[i]->SetIsInSight(false);
+		}
+	}
+}
+
+void WorldManager::UpdateOnPlayerDeath()
+{
+	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
+	if (KeyState.KEYSpaceDown)
+	{
+		HandleDeathMenu();
+	}
+	else if (KeyState.DownArrowDown)
+	{
+		int CurrentIndex = static_cast<int>(DeathMenuIndex);
+		int UpperBound = static_cast<int>(EDeathMenu::EDeathMenuLen);
+		if (CurrentIndex + 1 >= UpperBound)
+		{
+			DeathMenuIndex = EDeathMenu::GotoMain;
+		}
+		else
+		{
+			DeathMenuIndex = static_cast<EDeathMenu>(CurrentIndex + 1);
+		}
+	}
+	else if (KeyState.UpArrowDown)
+	{
+		int CurrentIndex = static_cast<int>(DeathMenuIndex);
+		int LowerBound = static_cast<int>(EDeathMenu::None);
+		if (CurrentIndex - 1 <= LowerBound)
+		{
+			DeathMenuIndex = EDeathMenu::GotoMain;
+		}
+		else
+		{
+			DeathMenuIndex = static_cast<EDeathMenu>(CurrentIndex - 1);
+		}
+	}
+}
+
+void WorldManager::UpdateOnClear()
+{
+	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
+	if (KeyState.KEYSpaceDown)
+	{
+		WriteRecord(Player->GetScore(), Player->GetName());
+		HandleClear();
+	}
+}
+
+void WorldManager::SpawnEnemy(FPos EnemyPos)
+{
+	FCreatureBaseStat EnemyStat = { 10, 200, 200 };
+
+	FVec EnemyDirVec = { 0.0, -1.0 };
+	double PlaneSize = 0.66;
+	FTransform EnemyTranform{ EnemyPos, EnemyDirVec, PlaneSize };
 
 	FSprite EnemySprite =
 	{
@@ -218,208 +334,136 @@ void WorldManager::Init()
 		}
 	};
 
-	SpawnEnemy(EnemyStat, EnemyTranform, EnemySprite);
+	
 
-	//FPos KeyPos = { 1.5, 1.5 };
-	//FVec EnemyDirVec = { 0.0, 0.0 };
-	//PlaneSize = 0;
-	//FTransform EnemyTranform =
-	//{
-	//	EnemyPos,
-	//	EnemyDirVec,
-	//	PlaneSize
-	//};
-
-
-	// Pause Loop
-	PauseMenuIndex = EPauseMenu::Resume;
-	MainMenuIndex = EMainMenu::StartGame;
-	DeathMenuIndex = EDeathMenu::GotoMain;
-
-}
-
-void WorldManager::UpdateBeforeGameLoop()
-{
-	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
-	if (KeyState.KEYSpaceDown)
-	{
-		HandleMainMenu();
-	}
-	else if (KeyState.DownArrowDown)
-	{
-		int CurrentIndex = static_cast<int>(MainMenuIndex);
-		int UpperBound = static_cast<int>(EMainMenu::EMainMenuLen);
-		if (CurrentIndex + 1 >= UpperBound)
-		{
-			MainMenuIndex = EMainMenu::StartGame;
-		}
-		else
-		{
-			MainMenuIndex = static_cast<EMainMenu>(CurrentIndex + 1);
-		}
-	}
-	else if (KeyState.UpArrowDown)
-	{
-		int CurrentIndex = static_cast<int>(MainMenuIndex);
-		int LowerBound = static_cast<int>(EMainMenu::None);
-		if (CurrentIndex - 1 <= LowerBound)
-		{
-			MainMenuIndex = EMainMenu::ExitGame;
-		}
-		else
-		{
-			MainMenuIndex = static_cast<EMainMenu>(CurrentIndex - 1);
-		}
-	}
-}
-
-void WorldManager::UpdateGameLoop()
-{
-	if (GetIsPlayerDead())
-	{
-		UpdateOnPlayerDeath();
-	}
-	else if (IsClear)
-	{
-		UpdateOnClear();
-	}
-	else
-	{
-		PlayerUpdate(this);
-		EnemiesUpdate(this);
-		CheckExitCondition();
-		AmountTime += GameEngine::GetInstance()->GetDeltaTime();
-	}
-}
-
-void WorldManager::UpdatePauseLoop()
-{
-	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
-	if (KeyState.KEYSpaceDown)
-	{
-		HandlePuaeMenu();
-	}
-	else if (KeyState.DownArrowDown)
-	{
-		int CurrentIndex = static_cast<int>(PauseMenuIndex);
-		int UpperBound = static_cast<int>(EPauseMenu::EPauseMenuLen);
-		if (CurrentIndex + 1 >= UpperBound)
-		{
-			PauseMenuIndex = EPauseMenu::Resume;
-		}
-		else
-		{
-			PauseMenuIndex = static_cast<EPauseMenu>(CurrentIndex + 1);
-		}
-	}
-	else if (KeyState.UpArrowDown)
-	{
-		int CurrentIndex = static_cast<int>(PauseMenuIndex);
-		int LowerBound = static_cast<int>(EPauseMenu::None);
-		if (CurrentIndex - 1 <= LowerBound)
-		{
-			PauseMenuIndex = EPauseMenu::Exit;
-		}
-		else
-		{
-			PauseMenuIndex = static_cast<EPauseMenu>(CurrentIndex - 1);
-		}
-	}
-}
-
-void WorldManager::PlayerUpdate(const WorldManager* World)
-{
-	Player->Update(World);
-}
-
-void WorldManager::EnemiesUpdate(WorldManager* World)
-{
-	// 죽은 Enemy WolrdManger에서 일괄 삭제
-	// Ondead에서는 죽었다고 표시만
-	// 여기서 순회해서 표시된 아이들을 지움
-	for (int i = EnemyVec.size()-1; i >= 0; i--)
-	{
-		// 죽은 상태이면
-		if (EnemyVec[i]->GetState() == ECreatureState::Dead)
-		{
-			// 격자 정보에서 지우기
-			FPos CurrPos = EnemyVec[i]->GetTransform()->GetPos();
-			std::list<Creature*>& CurrList = CreatureMap[static_cast<int>(CurrPos.Y)][static_cast<int>(CurrPos.X)];
-			auto itr = std::find(CurrList.begin(), CurrList.end(), EnemyVec[i]);
-			if (itr != CurrList.end())
-			{
-				CurrList.erase(itr);
-			}
-
-			// 할당 해제
-			delete EnemyVec[i];
-			EnemyVec[i] = nullptr;
-
-			// 적 정보 리스트에서 삭제
-			EnemyVec.erase(EnemyVec.begin() + i);
-		}
-		else
-		{
-			//시야각 안에있는 적들만 Update();
-			if (EnemyVec[i]->GetIsInSight())
-				EnemyVec[i]->Update(World);
-
-			EnemyVec[i]->SetIsInSight(false);
-		}
-	}
-}
-
-void WorldManager::UpdateOnPlayerDeath()
-{
-	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
-	if (KeyState.KEYSpaceDown)
-	{
-		HandleDeathMenu();
-	}
-	else if (KeyState.DownArrowDown)
-	{
-		int CurrentIndex = static_cast<int>(DeathMenuIndex);
-		int UpperBound = static_cast<int>(EDeathMenu::EDeathMenuLen);
-		if (CurrentIndex + 1 >= UpperBound)
-		{
-			DeathMenuIndex = EDeathMenu::GotoMain;
-		}
-		else
-		{
-			DeathMenuIndex = static_cast<EDeathMenu>(CurrentIndex + 1);
-		}
-	}
-	else if (KeyState.UpArrowDown)
-	{
-		int CurrentIndex = static_cast<int>(DeathMenuIndex);
-		int LowerBound = static_cast<int>(EDeathMenu::None);
-		if (CurrentIndex - 1 <= LowerBound)
-		{
-			DeathMenuIndex = EDeathMenu::GotoMain;
-		}
-		else
-		{
-			DeathMenuIndex = static_cast<EDeathMenu>(CurrentIndex - 1);
-		}
-	}
-}
-
-void WorldManager::UpdateOnClear()
-{
-	FKeyState KeyState = GameEngine::GetInstance()->GetInputManager()->GetKeyState();
-	if (KeyState.KEYSpaceDown)
-	{
-		GameEngine::GetInstance()->WriteRecord(Player->GetScore(), Player->GetName());
-		HandleClear();
-	}
-}
-
-void WorldManager::SpawnEnemy(FCreatureBaseStat Stat, FTransform EnemyTranform, FSprite EnemySprite)
-{
 	//TODO null check
-	auto NewEnemy = new FEnemy(Stat, EnemyTranform, EnemySprite);
+	auto NewEnemy = new FEnemy(EnemyStat, EnemyTranform, EnemySprite);
 	CreatureMap[static_cast<int>(EnemyTranform.Pos.Y)][static_cast<int>(EnemyTranform.Pos.X)].push_back(NewEnemy);
 	EnemyVec.push_back(NewEnemy);
+}
+
+void WorldManager::SpawnPlayer(FPos PlayerPos)
+{
+	FCreatureBaseStat PlayerStat = { 50, 100, 100 };
+	FVec PlayerDirVec = { 0.0, -1.0 };
+	double PlaneSize = 0.66;
+	FTransform PlayerTranform =
+	{
+		PlayerPos,
+		PlayerDirVec,
+		PlaneSize
+	};
+
+	FSprite PlayerWeponHudSprite =
+	{
+		0,
+		0,
+		0,
+		FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE,
+		{
+			{
+				L"         ⠶        ",
+				L"      ⡔⠉⠉⠉⠉⠉⢢     ",
+				L"     ⢰⠁⠄⠄⠄⠄⠠⠈⡆    ",
+				L"     ⡥⠭⢭⠉⠉⠉⡭⠭⢬    ",
+				L"    ⣌⣀⣛⣸⣤⣤⣤⣇⣛⣀⣡   ",
+				L"   ⣸⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣇  ",
+				L"   ⡇⣿⣿⡞⠉⠉⠉⠉⠉⢳⣿⣿⢸  ",
+				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
+				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
+				L"   ⡇⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢸  ",
+				L"    ⠙⢿⣿⣿⣿⣿⣿⣿⣿⡿⠋   ",
+				L"     ⢸⣿⣿⣿⣿⣿⣿⣿⡇    ",
+			},
+
+			{
+				L"     ⣿⣿⣿⣿⠶⣿⣿⣿⣿    ",
+				L"  ⣿⣿⣿⣿⡔⠉⠉⠉⠉⠉⢢⣿⣿⣿⣿ ",
+				L"  ⣿⣿⣿⢰⠁⠄⠄⠄⠄⠠⠈⡆⣿⣿⣿ ",
+				L"  ⣿⣿⣿⡥⠭⢭⠉⠉⠉⡭⠭⢬⣿⣿⣿ ",
+				L" ⣿⣿⣿⣌⣀⣛⣸⣤⣤⣤⣇⣛⣀⣡⣿⣿⣿",
+				L" ⣿⣿⣸⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣉⣇⣿⣿",
+				L"   ⡇⣿⣿⡞⠉⠉⠉⠉⠉⢳⣿⣿⢸  ",
+				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
+				L"   ⡇⣿⣿⡇⠄⠄⠄⠄⠄⢸⣿⣿⢸  ",
+				L"   ⡇⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢸  ",
+				L"    ⠙⢿⣿⣿⣿⣿⣿⣿⣿⡿⠋   ",
+				L"     ⢸⣿⣿⣿⣿⣿⣿⣿⡇    ",
+			}
+		}
+	};
+
+	Player = new FPlayer(PlayerStat, PlayerTranform, PlayerWeponHudSprite);
+}
+
+void WorldManager::SpawnSpriteObject(FPos SpritePos)
+{
+	int SpriteX = static_cast<int>(SpritePos.X);
+	int SpriteY = static_cast<int>(SpritePos.Y);
+	FTransform SpriteTransform(SpritePos);
+	FSprite ObjectSprite;
+
+	switch (static_cast<Env>(WorldMap[SpriteY][SpriteX]))
+	{
+
+		case Env::KEY:
+			ObjectSprite =
+			{
+				0,
+				0,
+				TargetHeight / (float)2,
+				FOREGROUND_GREEN | FOREGROUND_RED,
+				{
+					{
+						{
+						L"      ▒▒▒▒▒   ",
+						L"      ▒▒      ",
+						L"      ▒▒▒▒▒   ",
+						L"      ▒▒      ",
+						L"      ▒▒      ",
+						L"      ▒▒      ",
+						L"      ▒▒      ",
+						L"     ▒▒▒▒     ",
+						L"    ▒▒  ▒▒    ",
+						L"  ▒▒▒    ▒▒▒  ",
+						L"    ▒▒  ▒▒    ",
+						L"     ▒▒▒▒     ",
+						}
+					},
+				}
+			};
+			break;
+		case Env::EXIT:
+			ObjectSprite =
+			{
+				0,
+				0,
+				TargetHeight / (float)2,
+				FOREGROUND_RED,
+				{
+					{
+						{
+						L"     ▒▒      ",
+						L"     ▒▒▒▒    ",
+						L"     ▒▒▒▒▒   ",
+						L"     ▒▒▒▒▒▒▒ ",
+						L"     ▒▒▒▒▒▒▒▒",
+						L"     ▓▓      ",
+						L"     ▓▓      ",
+						L"     ▓▓      ",
+						L"     ▓▓      ",
+						L"     ▓▓      ",
+						L" ▓▓▓▓▓▓▓▓▓▓▓ ",
+						L"▓▓▓▓▓▓▓▓▓▓▓▓▓",
+						}
+					},
+				}
+			};
+			break;
+	}
+
+
+	SpriteObjectVec.push_back(new PObject(SpriteTransform, ObjectSprite));
 }
 
 void WorldManager::UpdateCreatureMap(FPos Before, FPos After, FEnemy* Target)
@@ -491,15 +535,8 @@ void WorldManager::HandleMainMenu()
 
 void WorldManager::HandleClear()
 {
-	//TODO 게임결과 기록
-	//TODO Render에서는 상위 기록보여주기
 	GameEngine::GetInstance()->SetIsExit(true);
 	GameEngine::GetInstance()->SetGameState(EGameState::BeforeGame);
-}
-
-void WorldManager::SpawnObject(FTransform EnemyTranform, FSprite EnemySprite)
-{
-	ObjectVec.push_back(new PObject(EnemyTranform, EnemySprite));
 }
 
 std::vector<FPos> WorldManager::FindPath(FPos InStartPos, FPos InDestPos, int InMaxDepth)
@@ -619,12 +656,149 @@ bool WorldManager::CanGo(FPos NextPos)
 bool WorldManager::CheckExitCondition()
 {
 	bool Res = false;
-	//현재는 좌표만 검사. 나중에는 열쇠2개 모으기
-	if (GetPlayerPos() == ExitPos)
+	FPos CurrPos = GetPlayerPos();
+	int CurrX = static_cast<int>(CurrPos.X);
+	int CurrY = static_cast<int>(CurrPos.Y);
+
+	if (WorldMap[CurrY][CurrX] == static_cast<int>(Env::EXIT) && KeyCount >= KeyCountForExit)
 		Res = true;
+
+	if (WorldMap[CurrY][CurrX] == static_cast<int>(Env::KEY))
+	{
+		KeyCount++;
+		WorldMap[CurrY][CurrX] = static_cast<int>(Env::EMPTY);
+		auto IndexItr = SpriteObjectVec.end();
+		for (auto itr = SpriteObjectVec.begin(); itr != SpriteObjectVec.end(); itr++)
+		{
+			FTransform* Transform = (*itr)->GetTransform();
+			FPos Pos = Transform->GetPos();
+			// 오브젝트는 겹치지 않는다는 전제로 짜여진 구조
+			if (static_cast<int>(CurrPos.X) == static_cast<int>(Pos.X) && static_cast<int>(CurrPos.Y) == static_cast<int>(Pos.Y))
+				IndexItr = itr;
+		}
+
+		if (IndexItr != SpriteObjectVec.end())
+		{
+			SpriteObjectVec.erase(IndexItr);
+		}
+	}
 
 	IsClear = Res;
 	return Res;
+}
+
+std::string WorldManager::ReadClearRecords()
+{
+	std::ifstream InputFile(ClearRecordsPath);
+	if (InputFile.is_open())
+	{
+		std::string FileTexts((std::istreambuf_iterator<char>(InputFile)), std::istreambuf_iterator<char>());
+
+		InputFile.close();
+		return FileTexts;
+	}
+
+	return std::string();
+}
+
+void WorldManager::WriteRecord(const int Score, const std::string Name)
+{
+	std::ofstream OutFile(ClearRecordsPath, std::ios::app);
+	if (OutFile.is_open())
+	{
+		OutFile << Score << "," << GetAmountTime() << '\n';
+	}
+	else
+	{
+		printf("파일 생성 실패");
+	}
+}
+
+void WorldManager::ParseRecord(std::string DataString)
+{
+	if (DataString.empty())
+		return;
+
+	std::stringstream Ss(DataString);
+	std::string RowString;
+	while (Ss >> RowString)
+	{
+		std::string Buf;
+		std::vector<std::string> Info;
+		std::stringstream Ss2(RowString);
+		while (getline(Ss2, Buf, ','))
+		{
+			Info.push_back(Buf);
+		}
+		if (Info.size() > 0)
+		{
+			ClearRecordVec.push_back(make_pair(stoi(Info[0]), stof(Info[1])));
+		}
+	}
+
+	//점수 내림차순, 시간 오름차순
+	sort(ClearRecordVec.begin(), ClearRecordVec.end(),
+		[](std::pair<int, float> A, std::pair<int, float> B) {
+			if (A.first == B.first)
+				return A.second < B.second;
+			return A.first > B.first;
+		});
+}
+
+void WorldManager::SpawnObject()
+{
+	int ExitCnt = 1;
+	int KeyCount = KeyCountForExit;
+	int RandX = 0;
+	int RandY = 0;
+	while(ExitCnt)
+	{
+		RandX = GetRandInt(mapWidth - 1);
+		RandY = GetRandInt(mapHeight- 1);
+		if (WorldMap[RandX][RandY] == static_cast<int>(Env::EMPTY))
+		{
+			WorldMap[RandX][RandY] = static_cast<int>(Env::EXIT);
+			ExitCnt--;
+		}
+	}
+
+	while (KeyCount)
+	{
+		RandX = GetRandInt(mapWidth - 1);
+		RandY = GetRandInt(mapHeight - 1);
+		if (WorldMap[RandX][RandY] == static_cast<int>(Env::EMPTY))
+		{
+			WorldMap[RandX][RandY] = static_cast<int>(Env::KEY);
+			KeyCount--;
+		}
+	}
+
+
+
+	// 격자 정보를 기반으로 개체 소환
+	float Pivot = 0.5f;
+	for (int i = 0; i < mapWidth; i++)
+	{
+		for (int j = 0; j < mapHeight; j++)
+		{
+			switch (static_cast<Env>(WorldMap[i][j]))
+			{
+				case Env::KEY:
+				case Env::EXIT:
+					SpawnSpriteObject(FPos{ j + Pivot, i + Pivot });
+					break;
+				case Env::ENEMY:
+					SpawnEnemy(FPos{ j + Pivot, i + Pivot });
+					break;
+				case Env::PLAYER:
+					SpawnPlayer(FPos{ j + Pivot, i + Pivot });
+				case Env::EMPTY:
+					if (GetRandRange() < EnemySpawnRate)
+						SpawnEnemy(FPos{ j + Pivot, i + Pivot });
+					break;
+			}
+		}
+	}
 }
 
 
